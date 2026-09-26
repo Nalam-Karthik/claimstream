@@ -1,0 +1,17 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -e ".[dev]"
+      - run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
+      - name: Start 3-broker Kafka + Postgres
+        run: docker compose up -d --wait kafka-1 kafka-2 kafka-3 postgres
+      - run: .venv/bin/alembic upgrade head && .venv/bin/alembic check
+      - run: .venv/bin/pytest -q --cov=claimstream
